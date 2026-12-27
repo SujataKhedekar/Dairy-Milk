@@ -92,6 +92,21 @@ the artefact pixels are gone; the rest sit next to real dark-red chocolate.
   shareable link carries only the flavour — never the message.
 - `window.__cdm` exposes the scene for inspection; the QA scripts use it.
 
+## Screenshots
+
+In [docs/screenshots/](docs/screenshots/), captured from the production build.
+
+| Desktop (1440 × 900) | |
+|---|---|
+| [The hero arc](docs/screenshots/1440x900-01-hero.webp) | [Turn it around](docs/screenshots/1440x900-02-unwrap.webp) |
+| [The foil rolling back](docs/screenshots/1440x900-03-peel.webp) | [Break a piece](docs/screenshots/1440x900-04-break.webp) |
+| [Milk and the ingredient storm](docs/screenshots/1440x900-05-storm.webp) | [The collection](docs/screenshots/1440x900-06-collection.webp) |
+| [Build your box](docs/screenshots/1440x900-07-box.webp) | [Share a little joy](docs/screenshots/1440x900-08-share.webp) |
+
+| Phone (390 × 844) | | |
+|---|---|---|
+| [Hero](docs/screenshots/390x844-01-hero.webp) | [Collection](docs/screenshots/390x844-06-collection.webp) | [Box](docs/screenshots/390x844-07-box.webp) |
+
 ## Verification
 
 Run against the production build (`next start`), Chromium via Playwright.
