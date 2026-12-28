@@ -459,24 +459,19 @@ export class World {
     X.stage = X.introDone ? stage : "intro";
 
     // Unwrap: four acts across the pinned run. The bar turns to show its
-    // back and then the rest of the way round. It no longer opens here.
+    // back, turns the rest of the way round, and only then opens — otherwise
+    // the tray would sit between the camera and the chocolate.
     const act = s.u;
     const turn = smoothstep((act - 0.18) / 0.16) * 180 + smoothstep((act - 0.38) / 0.14) * 180;
+    const peel = clamp((act - 0.52) / 0.26);
     const reveal = clamp((act - 0.80) / 0.20);
 
-    // Break section: the bar stays sealed through it.
+    // Break section: the slab is open and interactive the whole way through.
     // Milk section: ribbon, storm, then everything comes back together.
     const milkP = clamp((s.m - 0.02) / 0.46);
     const stormQ = clamp((s.m - 0.16) / 0.46);
     const regroup = clamp((s.m - 0.66) / 0.20);
     const rewrap = clamp((s.m - 0.80) / 0.18);
-
-    // The bare slab is no longer part of the unwrap or the break: it was
-    // sitting in the background of both with nothing to do there. The seal
-    // now gives at the top of the milk section instead, which is where the
-    // chocolate is actually needed — so it is revealed from under the
-    // wrapper as before rather than appearing out of nowhere.
-    const peel = clamp((s.m - 0.02) / 0.16);
 
     X.unwrap = Math.max(peel * (1 - rewrap), 0);
     X.storm = stormQ * (1 - regroup);
@@ -540,9 +535,9 @@ export class World {
     }
     if (s.p2 > 0) {
       const C = this.boxPose(s.brBox, 760 * u, this.poseC);
-      // 360, not 180: the unwrap hands the bar over face-on, and the front of
-      // the wrapper is what this section should be showing. At 180 we were
-      // looking at the back of the pack.
+      // 360, not 180: the unwrap hands the bar over face-on, and the moulded
+      // tops are the whole point of this section. At 180 we were looking at
+      // the flat backs of the squares.
       C.ry = 360 + X.px * 12;
       C.rz = -2;
       C.rx = -8 + -X.py * 6;
@@ -580,9 +575,7 @@ export class World {
     const highlight = lerp((X.px - .46) * 1.08 + .5, -.3 + act * 3, s.p1);
     glint.value = X.reduced ? -2 : lerp(glint.value, highlight, 1 - Math.exp(-dt / 95));
     this.traveller.bu.uOpen.value = open;
-    // The shells only step aside once the bar is genuinely opening, and come
-    // back for the rewrap. Through the unwrap and the break they stay put.
-    const shellFade = 1 - clamp((peel - 0.42) / 0.3) * (1 - rewrap);
+    const shellFade = (1 - smoothstep((act - .77) / .14) * (1 - rewrap)) * (1 - clamp((s.p2 - 0.30) / 0.4) * (1 - rewrap)) * (1 - clamp(X.storm * 2.2) * (1 - rewrap));
     this.traveller.fm.opacity = P.op * shellFade;
     this.traveller.bm.opacity = P.op * shellFade;
     this.traveller.front.visible = this.traveller.fm.opacity > 0.015;
@@ -590,7 +583,7 @@ export class World {
     this.traveller.back.visible = this.traveller.bm.opacity > 0.015;
 
     // --- chocolate --------------------------------------------------------
-    const showChoc = open > 0.22;
+    const showChoc = open > 0.22 || s.p2 > 0.02;
     this.chocolate.visible = showChoc && P.op > 0.02;
     if (this.chocolate.visible) this.updateChunks(open, dt);
 
@@ -605,10 +598,10 @@ export class World {
     const p = flavourAt(X.active);
     // Bare chocolate under a purple rim light picks up a pink fringe along
     // every bevel, so the rim warms and eases off once the wrapper is open.
-    const bare = open * (1 - clamp(s.p4));
+    const bare = clamp(s.p2) * (1 - clamp(s.p4));
     this.lights.rim.color.lerp(this.tmpColor.set(p.rim).lerp(WARM_RIM, bare * 0.8), Math.min(1, dt / 220));
     this.lights.rim.intensity = lerp(lerp(1.25, 1.9, clamp(s.p3)), 0.85, bare);
-    this.lights.key.intensity = lerp(2.6, 3.2, open);
+    this.lights.key.intensity = lerp(2.6, 3.2, clamp(s.p2));
     this.lights.fill.intensity = lerp(0.95, 1.4, bare);
 
     this.renderer.render(this.scene, this.camera);

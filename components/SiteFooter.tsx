@@ -228,7 +228,7 @@ export default function SiteFooter({ toTop, reduced }: { toTop: () => void; redu
           ))}
         </div>
       </div>
-
+{/* 
       <p className="disclaimer">
         This is an independent concept and portfolio piece. It is not affiliated with, endorsed by
         or connected to Cadbury or Mondelēz International. Cadbury, Dairy Milk and Oreo are
@@ -237,7 +237,7 @@ export default function SiteFooter({ toTop, reduced }: { toTop: () => void; redu
         page is for sale, no order can be placed, and nutrition, ingredient and allergen
         information is deliberately not reproduced — follow the product links for the official
         details.
-      </p>
+      </p> */}
     </footer>
   );
 }

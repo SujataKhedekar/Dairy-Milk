@@ -19,6 +19,7 @@ import Cursor from "./Cursor";
 import { CollectionDrawer, DetailModal } from "./Drawer";
 import Hero from "./Hero";
 import Intro from "./Intro";
+import { BitSprite } from "./Sprite";
 import useMagnetic from "./Magnetic";
 import MilkSection from "./MilkSection";
 import Nav from "./Nav";
@@ -28,6 +29,13 @@ import Unwrap, { UNWRAP_STAGES, stageIcons } from "./Unwrap";
 
 const AUTOPLAY_MS = 8500;
 const mod5 = (n: number) => ((n % 5) + 5) % 5;
+const INSIDE_LINE: Record<string, string> = {
+  plain: "Just chocolate, all the way down.",
+  caramel: "Soft golden caramel.",
+  hazelnut: "A whole roasted hazelnut.",
+  fruitnut: "Raisins and almonds.",
+  oreo: "Cookie pieces and cream.",
+};
 const NAV_IDS = ["hero", "unwrap", "break", "milk", "flavours", "box", "share"];
 
 export default function Experience() {
@@ -805,11 +813,51 @@ export default function Experience() {
                   ? "Lift one out and see the bar give way."
                   : `Take a chunk and the ${p.inside === "oreo" ? "cookie and cream" : p.inside === "hazelnut" ? "hazelnut" : "fruit and nut"} is right there.`}
             </p>
-            {/* The payoff panel, the break meter and the Break one / Put it
-                back buttons lived here. With the bare slab gone from this
-                section there is nothing on screen for them to act on, so they
-                would read as dead controls. Restore them together with the
-                slab if the chocolate comes back to #break. */}
+            {/* The payoff: what the visitor just uncovered. It only appears
+                once a piece is actually off, so it reads as a reward. */}
+            <div className={`payoff${broken > 0 ? " on" : ""}`} aria-hidden={broken === 0}>
+              <BitSprite name={p.bits[0]} className="payoff-bit" />
+              <div>
+                <strong>{INSIDE_LINE[p.inside]}</strong>
+                <span>{p.makeup}</span>
+              </div>
+            </div>
+
+            <div className="break-tools pointer">
+              <span className="break-meter" aria-hidden>
+                <i style={{ transform: `scaleX(${broken / 18})` }} />
+              </span>
+              <p className="break-count" role="status" aria-live="polite">
+                {broken === 0 ? "Pick a square" : `${broken} of 18`}
+              </p>
+              <button
+                className="break-btn"
+                type="button"
+                onClick={() => {
+                  if (broken >= 18) return;
+                  let index = 0;
+                  while (X.broken.has(index)) index++;
+                  X.broken.add(index);
+                  play("snap", soundRef.current);
+                  setBroken(X.broken.size);
+                }}
+                disabled={broken === 18}
+                aria-label="Break off the next square"
+              >
+                Break one
+              </button>
+              <button
+                className="break-btn ghost"
+                type="button"
+                onClick={() => {
+                  X.broken.clear();
+                  setBroken(0);
+                }}
+                disabled={broken === 0}
+              >
+                Put it back
+              </button>
+            </div>
           </>
         )}
 

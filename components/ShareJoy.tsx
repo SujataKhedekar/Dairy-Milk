@@ -25,6 +25,12 @@ const DEFAULT_MESSAGE = "A little chocolate moment for you.";
 /** The seal and the foil rule, drawn the same way on screen and on canvas. */
 const SEAL_R = 64;
 
+/* The card's foot on the 750px canvas: the two lines (26px and 19px of type at
+   a 1.5 line box, 9px apart) and the 8% margin below them. .greet-card lays out
+   the same two rows, so the message gets the same middle. */
+const FOOT_H = 26 * 1.5 + 9 + 19 * 1.5;
+const BOTTOM_H = 750 * 0.08;
+
 /**
  * A chocolate greeting, drawn locally on a canvas. Nothing is uploaded, and
  * the shareable link carries only the flavour — never the message.
@@ -43,6 +49,9 @@ export default function ShareJoy() {
   const p = byId(flav);
   const message = note.trim() || DEFAULT_MESSAGE;
   const to = name.trim();
+  // The canvas steps the message down as it lengthens; the preview has to step
+  // with it, so both read one number: cqw of the card, x12 on the 1200px canvas.
+  const gmCqw = message.length > 70 ? 4.5 : message.length > 42 ? 5.33 : 6.17;
 
   // The two squares drift together as the pointer crosses them.
   useEffect(() => {
@@ -144,30 +153,36 @@ export default function ShareJoy() {
     c.fillStyle = halo;
     c.fillRect(0, 0, W, H);
 
-    // The chunk emboss: six by three grooves, each a dark line with a lit edge
-    // beneath it, kept inside the foil rule and weighted to the foot of the
-    // card, where it reads as the surface of a bar instead of a grid.
-    const cols = 6;
+    // The chunk emboss: five by three, which comes out square on a 1.6:1 card,
+    // kept inside the foil rule and weighted to the foot, where it reads as the
+    // surface of a bar instead of a grid.
+    const cols = 5;
     const rows = 3;
-    const groove = (dx: number, dy: number, tint: string, alpha: number) => {
-      const fade = c.createLinearGradient(0, H * 0.55, 0, H * 0.88);
-      fade.addColorStop(0, "rgba(0,0,0,0)");
-      fade.addColorStop(1, tint);
+    const groove = (d: number, w: number, rgb: string, alpha: number) => {
+      // Mirrors the mask on .gcard-chunks: nothing above 63%, half strength at
+      // 82%, and never quite full even at the foot.
+      const fade = c.createLinearGradient(0, H * 0.63, 0, H);
+      fade.addColorStop(0, `rgba(${rgb},0)`);
+      fade.addColorStop(0.5, `rgba(${rgb},0.5)`);
+      fade.addColorStop(1, `rgba(${rgb},0.85)`);
       c.save();
       c.beginPath();
       c.roundRect(34, 34, W - 68, H - 68, 18);
       c.clip();
       c.beginPath();
-      for (let i = 1; i < cols; i++) c.rect(Math.round((W / cols) * i) + dx, 0, 2, H);
-      for (let i = 1; i < rows; i++) c.rect(0, Math.round((H / rows) * i) + dy, W, 2);
+      for (let i = 1; i < cols; i++) c.rect(Math.round((W / cols) * i) + d, 0, w, H);
+      for (let i = 1; i < rows; i++) c.rect(0, Math.round((H / rows) * i) + d, W, w);
       c.clip();
       c.globalAlpha = alpha;
       c.fillStyle = fade;
       c.fillRect(0, 0, W, H);
       c.restore();
     };
-    groove(0, 0, "rgba(0,0,0,1)", 0.26);
-    groove(2, 2, "rgba(255,255,255,1)", 0.1);
+    // Dark channel, lit edge, then the shoulder the CSS gradient falls away
+    // over: three passes, because a canvas rect has no soft side.
+    groove(0, 3, "0,0,0", 0.34);
+    groove(3, 2, "255,255,255", 0.13);
+    groove(5, 4, "255,255,255", 0.05);
 
     // Foil rule and its two corner marks.
     c.strokeStyle = "rgba(231,191,104,.55)";
@@ -176,7 +191,7 @@ export default function ShareJoy() {
     c.roundRect(34, 34, W - 68, H - 68, 18);
     c.stroke();
     c.fillStyle = "rgba(231,191,104,.85)";
-    for (const [x, y] of [[34, 34], [W - 34, H - 34]]) {
+    for (const [x, y] of [[34, 34], [W - 34, 34]]) {
       c.save();
       c.translate(x, y);
       c.rotate(Math.PI / 4);
@@ -187,12 +202,12 @@ export default function ShareJoy() {
     c.textAlign = "center";
     c.fillStyle = "#E7BF68";
     c.font = `600 24px ${sans}`;
-    c.letterSpacing = "8px";
+    c.letterSpacing = "6px";
     c.fillText(to ? `FOR ${to.toUpperCase()}` : "FOR SOMEONE GOOD", W / 2, 180);
     c.letterSpacing = "0px";
 
     c.fillStyle = "#FFFDF8";
-    const size = message.length > 70 ? 54 : message.length > 42 ? 64 : 74;
+    const size = Math.round(gmCqw * 12);
     c.font = `800 ${size}px ${disp}`;
     const words = message.split(/\s+/);
     const lines: string[] = [];
@@ -205,7 +220,12 @@ export default function ShareJoy() {
       } else line = test;
     }
     if (line) lines.push(line);
-    lines.slice(0, 4).forEach((l, i) => c.fillText(l, W / 2, 300 + i * (size + 12)));
+    // Centred in the same middle row the card gives it: under the 24% eyebrow
+    // row, over the foot lines and the bottom margin.
+    const shown = lines.slice(0, 4);
+    const lineH = size * 1.04;
+    const top = H * 0.24 + (H * 0.76 - FOOT_H - BOTTOM_H - shown.length * lineH) / 2;
+    shown.forEach((l, i) => c.fillText(l, W / 2, top + i * lineH + size * 0.78));
 
     c.fillStyle = "rgba(255,253,248,.82)";
     c.font = `500 26px ${sans}`;
@@ -388,18 +408,22 @@ export default function ShareJoy() {
               ["--accent" as string]: p.accent,
               ["--card-bg" as string]: p.bg,
               ["--card-deep" as string]: p.deep,
+              ["--card-accent" as string]: p.accent,
             }}
           >
             <div className="gcard-chunks" aria-hidden />
             <div className="gcard-foil" aria-hidden />
-            <div className="gcard-body">
-              <span className="gn">{to ? `For ${to}` : "For someone good"}</span>
-              <span className="gm">{message}</span>
+            <span className="gn">{to ? `For ${to}` : "For someone good"}</span>
+            <span className="gm" style={{ fontSize: `max(20px, ${gmCqw}cqw)` }}>
+              {message}
+            </span>
+            <span className="gcard-foot">
               <span className="gf">
                 {p.name}
                 <i> · their kind of chocolate</i>
               </span>
-            </div>
+              <span className="gsig">An independent Cadbury Dairy Milk concept</span>
+            </span>
             <span className="gcard-seal" aria-hidden>
               <Mark />
             </span>

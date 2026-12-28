@@ -269,7 +269,7 @@ body.fine-pointer:has(.cursor) a, body.fine-pointer:has(.cursor) button { cursor
 /* The pool of light the product stands in, and its bounce on the backdrop. */
 .stage-floor {
   position: absolute; left: var(--bar-x, 62%); top: 50%;
-  width: min(62vw, 880px); height: 34vh;
+  width: var(--floor-w, min(62vw, 880px)); height: 34vh;
   transform: translate(-50%, 0);
   margin-top: calc(2vh); pointer-events: none;
   background:
@@ -294,6 +294,23 @@ body.fine-pointer:has(.cursor) a, body.fine-pointer:has(.cursor) button { cursor
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 180px 180px;
 }
+/* The bar's 790px cap stops it shrinking once the viewport drops below about
+   1600px, while --gutter and .stage-head keep scaling down with it, so from
+   there down to the phone layout the slab's left end creeps under the end of
+   the heading. Derive the copy column's right edge from the same expression
+   the heading's font-size uses (6.1em covers its longest line, measured, and
+   .stage-cap never reaches past that), cap the bar to the room left over, and
+   only push it right when it needs it: the max() leaves 1600px and up sitting
+   exactly where they were drawn. */
+@media (min-width: 821px) {
+  #unwrap .pin {
+    --copy-end: calc(var(--gutter) + 6.1 * min(5.3vw, 10.8vh, 106px));
+    --bar-w: min(62vw, 790px, calc(100vw - var(--copy-end) - 3.2vw - var(--gutter)));
+    --bar-x: max(62%, calc(var(--copy-end) + 2.6vw + var(--bar-w) / 2));
+    --floor-w: calc(var(--bar-w) * 1.114);
+  }
+}
+
 .spot {
   position: absolute; left: 50%; top: 42%; width: 120vmax; height: 120vmax;
   transform: translate(-50%, -50%); pointer-events: none;
@@ -751,7 +768,7 @@ body.fine-pointer:has(.cursor) a, body.fine-pointer:has(.cursor) button { cursor
 /* ================================================================ share */
 #share { background: var(--flav); position: relative; overflow: hidden; padding: calc(110 * var(--w)) calc(50 * var(--w)); transition: background 0.1s linear; }
 .share-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: calc(56 * var(--w)); align-items: center; }
-.two-squares { position: relative; height: calc(230 * var(--w)); min-height: 170px; margin-bottom: calc(10 * var(--w)); }
+.two-squares { position: relative; height: calc(178 * var(--w)); min-height: 140px; margin-bottom: calc(10 * var(--w)); }
 .sq {
   position: absolute; top: 50%; width: calc(104 * var(--w)); min-width: 74px; aspect-ratio: 1;
   border-radius: calc(14 * var(--w));
@@ -814,38 +831,63 @@ label.swatch {
    unregistered custom property jumps, and a gradient cannot be transitioned. */
 @property --card-bg { syntax: "<color>"; inherits: false; initial-value: #4b0983; }
 @property --card-deep { syntax: "<color>"; inherits: false; initial-value: #260044; }
+/* The halo too, or it would snap while the gradient under it cross-fades. */
+@property --card-accent { syntax: "<color>"; inherits: false; initial-value: #8b45c0; }
 .greet-stage { perspective: 1100px; display: grid; gap: calc(14 * var(--w)); justify-items: center; }
 .greet-card {
   position: relative; width: 100%; border-radius: calc(26 * var(--w)); overflow: hidden; aspect-ratio: 1.6 / 1;
-  background: linear-gradient(150deg, var(--card-bg), var(--card-deep));
+  /* The accent halo is the one render() paints, so the preview is not flatter
+     than the file. 60% x 96% is the canvas circle of radius 0.6W, read as
+     fractions of this card's own width and height. */
+  background:
+    radial-gradient(60% 96% at 50% 42%, color-mix(in srgb, var(--card-accent) 33%, transparent), transparent 70%),
+    linear-gradient(150deg, var(--card-bg), var(--card-deep));
   border: 1px solid rgba(231, 191, 104, 0.4);
   box-shadow: 0 40px 70px -34px rgba(0, 0, 0, 0.8);
-  display: grid; align-content: center; padding: calc(34 * var(--w)); text-align: center;
+  /* Rows, not one centred cluster: eyebrow near the top, message through the
+     middle, the two foot lines, then a margin -- the order and the proportions
+     render() draws, which is why the track sizes are fractions of the height.
+     They resolve because aspect-ratio makes that height definite. */
+  display: grid; grid-template-rows: 24% 1fr auto 8%; text-align: center;
+  /* So the type can be sized in cqw and track this card exactly as the canvas
+     type tracks its 1200px width. */
+  container-type: inline-size;
   transform: rotateX(calc(var(--rx, 0) * 1deg)) rotateY(calc(var(--ry, 0) * 1deg));
   transition: transform 0.6s var(--ease), box-shadow 0.4s var(--ease),
-    --card-bg 0.5s var(--ease), --card-deep 0.5s var(--ease);
+    --card-bg 0.5s var(--ease), --card-deep 0.5s var(--ease), --card-accent 0.5s var(--ease);
 }
 /* While the pointer is on it the transform follows the pointer directly; the
    transition is only there to settle the card back when the pointer leaves. */
-.greet-card.tilting { transition: box-shadow 0.4s var(--ease), --card-bg 0.5s var(--ease), --card-deep 0.5s var(--ease); }
+.greet-card.tilting { transition: box-shadow 0.4s var(--ease), --card-bg 0.5s var(--ease), --card-deep 0.5s var(--ease), --card-accent 0.5s var(--ease); }
 .greet-card:hover { box-shadow: 0 52px 84px -34px rgba(0, 0, 0, 0.85); }
-.gcard-body { position: relative; display: grid; gap: 10px; width: 78%; margin-inline: auto; }
-.greet-card .gm { font-family: var(--font-fraunces); font-weight: 800; font-size: clamp(22px, calc(38 * var(--w)), 46px); line-height: 1.04; }
-.greet-card .gn { font-size: 13px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--gold); }
-.greet-card .gf { font-size: max(12px, calc(14 * var(--w))); opacity: 0.84; }
+/* Every size here is the canvas size over its 1200px width, so the preview and
+   the file set the same type: 24px -> 2cqw, 26px -> 2.17cqw, 19px -> 1.58cqw.
+   The floors keep a small card legible. .gm is sized inline, because the
+   canvas steps the message down as it lengthens and the preview steps with it. */
+.greet-card .gn { align-self: end; padding-inline: 6%; font-size: max(10px, 2cqw); line-height: 1.5; letter-spacing: 0.26em; text-transform: uppercase; color: var(--gold); }
+.greet-card .gm { align-self: center; width: 78%; margin-inline: auto; font-family: var(--font-fraunces); font-weight: 800; line-height: 1.04; }
+.gcard-foot { display: grid; gap: 0.75cqw; padding-inline: 6%; }
+.greet-card .gf { font-size: max(11px, 2.17cqw); line-height: 1.5; opacity: 0.84; }
 .greet-card .gf i { font-style: normal; }
+.greet-card .gsig { font-size: max(9px, 1.58cqw); line-height: 1.5; letter-spacing: 0.04em; opacity: 0.5; }
 
-/* Six by three, embossed, faded away from the middle so the words stay clean. */
+/* Five by three, which comes out square on a 1.6:1 card. */
 .gcard-chunks {
   position: absolute; inset: 4.53% 2.83%; pointer-events: none;
   border-radius: calc(14 * var(--w)); overflow: hidden;
+  /* Each groove is a dark channel with a lit edge that falls away over a few
+     pixels. Hairlines of one flat colour read as a layout grid; a shoulder
+     reads as something moulded. */
   background-image:
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.26) 0 2px, rgba(255, 255, 255, 0.1) 2px 4px, transparent 4px calc(100% / 6)),
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.26) 0 2px, rgba(255, 255, 255, 0.1) 2px 4px, transparent 4px calc(100% / 3));
-  -webkit-mask-image: linear-gradient(180deg, transparent 52%, #000 88%);
-  mask-image: linear-gradient(180deg, transparent 52%, #000 88%);
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.34) 0 3px, rgba(255, 255, 255, 0.13) 5px, rgba(255, 255, 255, 0) 9px, transparent calc(100% / 5)),
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0 3px, rgba(255, 255, 255, 0.13) 5px, rgba(255, 255, 255, 0) 9px, transparent calc(100% / 3));
+  /* Held to the foot of the card and never at full strength: it is a surface
+     under the words, not a frame around them. */
+  -webkit-mask-image: linear-gradient(180deg, transparent 63%, rgba(0, 0, 0, 0.5) 82%, rgba(0, 0, 0, 0.85) 100%);
+  mask-image: linear-gradient(180deg, transparent 63%, rgba(0, 0, 0, 0.5) 82%, rgba(0, 0, 0, 0.85) 100%);
 }
-/* The foil rule, with a mark pressed into two corners. */
+/* The foil rule, with a mark pressed into the two top corners: the seal owns
+   the bottom right, and the pair of them there looked like a collision. */
 .gcard-foil {
   position: absolute; inset: 4.53% 2.83%; pointer-events: none;
   border: 1.5px solid rgba(231, 191, 104, 0.5); border-radius: calc(14 * var(--w));
@@ -855,7 +897,7 @@ label.swatch {
   background: var(--gold); transform: translate(-50%, -50%) rotate(45deg);
 }
 .gcard-foil::before { left: 0; top: 0; }
-.gcard-foil::after { left: 100%; top: 100%; }
+.gcard-foil::after { left: 100%; top: 0; }
 /* A wax seal in gold, pressed slightly off square. */
 .gcard-seal {
   position: absolute; right: 5.33%; bottom: 8.53%;
@@ -1038,7 +1080,9 @@ footer.site {
   .thumb .tname { font-size: 9.5px; letter-spacing: 0.04em; }
   .box-side .sec-lede, .pick-hint, .box-note { max-width: none; }
   .greet-form { max-width: none; }
-  .gcard-body { width: 88%; gap: 7px; }
+  /* The card is only ~220px tall here: give the message the full column and
+     drop the tail of the flavour line, which was wrapping into the seal. */
+  .greet-card .gm { width: 90%; }
   .greet-card .gf i { display: none; }
   .foot-grid { grid-template-columns: 1fr 1fr; gap: 26px; }
   .cursor { display: none; }

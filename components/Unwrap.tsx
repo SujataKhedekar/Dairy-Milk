@@ -57,7 +57,7 @@ export default function Unwrap({
         <div className="stage-floor" aria-hidden />
         <div className="grain" aria-hidden />
         {/* The 3D bar is drawn into this box's rectangle. */}
-        <div className="anchor-box" ref={boxRef} style={{ left: "var(--bar-x, 62%)", top: "var(--bar-y, 54%)", width: "min(62vw, 790px)", aspectRatio: "986 / 289", transform: "translate(-50%,-50%)" }} />
+        <div className="anchor-box" ref={boxRef} style={{ left: "var(--bar-x, 62%)", top: "var(--bar-y, 54%)", width: "var(--bar-w, min(62vw, 790px))", aspectRatio: "986 / 289", transform: "translate(-50%,-50%)" }} />
         <h2 className="sr-only">Let&apos;s unwrap something special</h2>
         <ul className="sr-only">
           {UNWRAP_STAGES.map((s) => (
