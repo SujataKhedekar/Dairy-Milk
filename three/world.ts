@@ -23,9 +23,11 @@ import {
   buildCrumbs,
   buildInterior,
   buildStrand,
+  chocolateHoverMaterial,
   chocolateMaterial,
   chunkGeometry,
   chunkHome,
+  slabBase,
   type Interior,
 } from "./chocolate";
 import { buildMilkRibbon, makeSprite, spriteMaterial, setSpriteCrop, tintSprite, type Sprite } from "./effects";
@@ -60,7 +62,10 @@ function mixPose(a: Pose, b: Pose, t: number, out: Pose) {
   return out;
 }
 
-const POOL = 9;
+const POOL = 5;
+/** The square that invites the first click: middle row, left of centre. */
+const HINT_CHUNK = 8;
+const WARM_RIM = new THREE.Color("#ffbe86");
 
 type Bar = {
   group: THREE.Group;
@@ -120,11 +125,14 @@ export class World {
   private poseD = pose();
   private poseE = pose();
   private dummy = new THREE.Object3D();
+  private chocoMat!: THREE.MeshPhysicalMaterial;
+  private chocoHover!: THREE.MeshPhysicalMaterial;
   private tmpColor = new THREE.Color();
   private brokenList: number[] = [];
   private chunkState = new Float32Array(CHUNKS * 6); // x,y,z,rx,ry,lift per chunk
   private chunkSeed: number[] = [];
   private rnd = seeded(0xcadb);
+  private canvasClear = false;
   private dpr = 1;
   private lastRect: Record<string, DOMRect | null> = {};
 
@@ -179,7 +187,7 @@ export class World {
       shadow.renderOrder = -1;
       shadow.frustumCulled = false;
       this.scene.add(group, shadow);
-      const noop: WrapperUniforms = { uOpen: { value: 0 }, uSide: { value: 1 }, uFade: { value: 1 } };
+      const noop: WrapperUniforms = { uOpen: { value: 0 }, uSide: { value: 1 }, uGlint: { value: 1 } };
       return {
         group, front, frontR, back, fm, bm,
         fu: (fm.userData.u as WrapperUniforms) ?? noop,
@@ -194,6 +202,9 @@ export class World {
     // ---- chocolate -------------------------------------------------------
     const chunkGeo = chunkGeometry(CELL_W * 0.935, CELL_H * 0.935);
     const chocoMat = chocolateMaterial(this.env);
+    this.chocoMat = chocoMat;
+    this.chocoHover = chocolateHoverMaterial(chocoMat);
+    this.chocolate.add(slabBase(this.env));
     for (let i = 0; i < CHUNKS; i++) {
       const m = new THREE.Mesh(chunkGeo, chocoMat);
       m.frustumCulled = false;
@@ -262,7 +273,7 @@ export class World {
     X.vh = vh;
     const small = vw < 820;
     X.quality = small || (navigator.hardwareConcurrency ?? 8) <= 4 ? "low" : "high";
-    this.dpr = Math.min(window.devicePixelRatio || 1, small ? 1.75 : 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, X.quality === "low" ? 1.5 : 2, Math.sqrt(4200000 / (vw * vh)));
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(vw, vh, false);
     const D = clamp(1500 * Math.min(vw / 1440, vh / 900), 1000, 2200);
@@ -286,7 +297,7 @@ export class World {
   }
 
   setFlavourTextures() {
-    if (!this.ready && !this.textures) return;
+    if (!this.textures?.size) return;
     const p = flavourAt(X.active);
     this.dress(this.traveller, p);
     const it = this.interiors.get(p.id)!;
@@ -312,7 +323,7 @@ export class World {
     s.position.set(p.x - X.vw / 2, X.vh / 2 - p.y - h * 0.46, p.z - h * 1.5);
     s.scale.set(p.w * Math.max(0.3, Math.abs(Math.cos((p.ry * Math.PI) / 180))) * 1.02, p.w * 1.0, 1);
     s.rotation.z = (-p.rz * Math.PI) / 180;
-    m.opacity = 0.52 * p.op * p.shadow;
+    m.opacity = (0.5 - .14 * clamp(p.z / 150)) * p.op * p.shadow;
     s.visible = m.opacity > 0.01;
   }
 
@@ -325,38 +336,53 @@ export class World {
   /* --------------------------------------------------------- hero arc maths */
 
   private arcUnit() {
-    return X.vw < 820
+    return X.vw <= 820
       ? Math.min(X.vw / 700, X.vh / 1020)
       : Math.min(X.vw / 1440, X.vh / 900);
   }
 
   private arcCentre(heroTop: number, heroH: number) {
     const u = this.arcUnit();
-    return X.vw < 820
-      ? { cx: X.vw / 2, cy: heroTop + heroH * 0.56, u, spread: 0.78 }
-      : { cx: X.vw / 2, cy: heroTop + heroH * 0.53, u, spread: 1 };
+    return X.vw <= 820
+      ? { cx: X.vw / 2, cy: heroTop + heroH * (X.vh <= 760 ? .5 : .53), u, spread: 0.8 }
+      : { cx: X.vw / 2, cy: heroTop + heroH * 0.58, u, spread: 1 };
   }
 
   /** Slot table, interpolated for fractional offsets. */
+  /**
+   * Slot table for the carousel. Five bars, one per flavour: the centre one
+   * carries the composition and each step out drops sharply in size, lifts,
+   * turns away and falls back in depth, so the arc reads as perspective
+   * rather than a row of stickers.
+   */
   private arcPose(k: number, cx: number, cy: number, u: number, spread: number, out: Pose) {
-    const ak = Math.min(Math.abs(k), 4);
+    const ak = Math.min(Math.abs(k), 3);
     const sgn = k < 0 ? -1 : 1;
-    const DX = [0, 408, 700, 930, 1120];
-    const DY = [0, 70, 164, 248, 312];
-    const WW = [566, 352, 258, 202, 168];
-    const RZ = [0, 9, 16, 21, 24];
-    const RY = [0, 31, 43, 50, 54];
-    const i = Math.min(3, Math.floor(ak));
+    // The centre bar is sized from the viewport, and every slot is a fraction
+    // of it, so the whole arc scales as one composition on any screen.
+    const W0 =
+      X.vw <= 820
+        ? Math.min(X.vw * 0.9, X.vh * 0.52)
+        : Math.min(X.vw * 0.4, X.vh * 0.72, 720);
+    const DX = [0, 0.73, 1.26, 1.68];
+    const DY = [0, 0.15, 0.36, 0.52];
+    const WW = [1, 0.63, 0.43, 0.32];
+    const RZ = [-6, 7, 15, 20];
+    const RY = [0, 33, 47, 54];
+    const ZZ = [0, -0.11, -0.24, -0.34];
+    const OP = [1, 0.92, 0.5, 0];
+    const i = Math.min(2, Math.floor(ak));
     const f = ak - i;
     const at = (a: number[]) => lerp(a[i], a[i + 1], f);
-    out.x = cx + sgn * at(DX) * u * spread;
-    out.y = cy + at(DY) * u;
-    out.w = at(WW) * u;
-    out.rz = -5 + sgn * at(RZ);
+    out.x = cx + sgn * at(DX) * W0 * spread;
+    out.y = cy + at(DY) * W0 * 0.42;
+    out.w = W0 * at(WW);
+    // The centre bar keeps its own lean; the others tilt towards the middle.
+    out.rz = ak < 0.001 ? RZ[0] : lerp(RZ[0], at(RZ) * sgn, Math.min(1, ak * 2));
     out.ry = -sgn * at(RY);
     out.rx = 0;
-    out.z = -ak * 42 * u;
-    out.op = 1 - smoothstep((ak - 2.9) / 0.75);
+    out.z = at(ZZ) * W0;
+    out.op = at(OP);
     out.shadow = 1;
     return out;
   }
@@ -416,6 +442,15 @@ export class World {
   update(dt: number) {
     if (!this.ready) return;
     const s = this.readScroll();
+    // Once the traveller and its shadow leave the viewport the canvas is static.
+    const offscreen = s.p4 === 1 && s.card && s.card.bottom < -s.card.width;
+    if (offscreen && this.canvasClear) return;
+    if (offscreen) {
+      this.renderer.clear();
+      this.canvasClear = true;
+      return;
+    }
+    this.canvasClear = false;
     const vh = X.vh;
     const u = this.arcUnit();
 
@@ -424,19 +459,24 @@ export class World {
     X.stage = X.introDone ? stage : "intro";
 
     // Unwrap: four acts across the pinned run. The bar turns to show its
-    // back, turns the rest of the way round, and only then opens — otherwise
-    // the tray would sit between the camera and the chocolate.
+    // back and then the rest of the way round. It no longer opens here.
     const act = s.u;
     const turn = smoothstep((act - 0.18) / 0.16) * 180 + smoothstep((act - 0.38) / 0.14) * 180;
-    const peel = clamp((act - 0.52) / 0.26);
     const reveal = clamp((act - 0.80) / 0.20);
 
-    // Break section: the slab is open and interactive the whole way through.
+    // Break section: the bar stays sealed through it.
     // Milk section: ribbon, storm, then everything comes back together.
     const milkP = clamp((s.m - 0.02) / 0.46);
     const stormQ = clamp((s.m - 0.16) / 0.46);
     const regroup = clamp((s.m - 0.66) / 0.20);
     const rewrap = clamp((s.m - 0.80) / 0.18);
+
+    // The bare slab is no longer part of the unwrap or the break: it was
+    // sitting in the background of both with nothing to do there. The seal
+    // now gives at the top of the milk section instead, which is where the
+    // chocolate is actually needed — so it is revealed from under the
+    // wrapper as before rather than appearing out of nowhere.
+    const peel = clamp((s.m - 0.02) / 0.16);
 
     X.unwrap = Math.max(peel * (1 - rewrap), 0);
     X.storm = stormQ * (1 - regroup);
@@ -453,7 +493,7 @@ export class World {
     const fade = 1 - clamp(s.p1 * 1.7);
 
     let bi = 0;
-    for (let j = base - 4; j <= base + 4 && bi < POOL; j++) {
+    for (let j = base - 2; j <= base + 2 && bi < POOL; j++) {
       const bar = this.bars[bi++];
       if (j === jT) {
         bar.group.visible = false;
@@ -463,6 +503,10 @@ export class World {
       const p = this.arcPose(j - X.pos, cx, cy, u, spread, this.tmpPose);
       this.idleFloat(p, j);
       p.op *= fade;
+      if (p.op < .01) {
+        bar.group.visible = bar.shadow.visible = false;
+        continue;
+      }
       this.dress(bar, flavourAt(j));
       bar.fm.opacity = p.op;
       bar.bm.opacity = p.op;
@@ -496,7 +540,10 @@ export class World {
     }
     if (s.p2 > 0) {
       const C = this.boxPose(s.brBox, 760 * u, this.poseC);
-      C.ry = 180 + X.px * 12;
+      // 360, not 180: the unwrap hands the bar over face-on, and the front of
+      // the wrapper is what this section should be showing. At 180 we were
+      // looking at the back of the pack.
+      C.ry = 360 + X.px * 12;
       C.rz = -2;
       C.rx = -8 + -X.py * 6;
       C.shadow = 0.85;
@@ -504,7 +551,7 @@ export class World {
     }
     if (s.p3 > 0) {
       const D = this.boxPose(s.mkBox, 700 * u, this.poseD);
-      D.ry = 180 + (X.reduced ? 0 : 540 * X.storm) + X.px * 10;
+      D.ry = 360 + (X.reduced ? 0 : 540 * X.storm) + X.px * 10;
       D.rz = lerp(-3, 10, s.m);
       D.rx = -6;
       D.shadow = 0.7;
@@ -529,8 +576,13 @@ export class World {
     // Wrapper peel + the shells stepping aside once the bar is open.
     const open = X.unwrap;
     this.traveller.fu.uOpen.value = open;
+    const glint = this.traveller.fu.uGlint;
+    const highlight = lerp((X.px - .46) * 1.08 + .5, -.3 + act * 3, s.p1);
+    glint.value = X.reduced ? -2 : lerp(glint.value, highlight, 1 - Math.exp(-dt / 95));
     this.traveller.bu.uOpen.value = open;
-    const shellFade = (1 - clamp((s.p2 - 0.30) / 0.4) * (1 - rewrap)) * (1 - clamp(X.storm * 2.2) * (1 - rewrap));
+    // The shells only step aside once the bar is genuinely opening, and come
+    // back for the rewrap. Through the unwrap and the break they stay put.
+    const shellFade = 1 - clamp((peel - 0.42) / 0.3) * (1 - rewrap);
     this.traveller.fm.opacity = P.op * shellFade;
     this.traveller.bm.opacity = P.op * shellFade;
     this.traveller.front.visible = this.traveller.fm.opacity > 0.015;
@@ -538,7 +590,7 @@ export class World {
     this.traveller.back.visible = this.traveller.bm.opacity > 0.015;
 
     // --- chocolate --------------------------------------------------------
-    const showChoc = open > 0.22 || s.p2 > 0.02;
+    const showChoc = open > 0.22;
     this.chocolate.visible = showChoc && P.op > 0.02;
     if (this.chocolate.visible) this.updateChunks(open, dt);
 
@@ -551,10 +603,13 @@ export class World {
 
     // --- lighting drift ---------------------------------------------------
     const p = flavourAt(X.active);
-    this.lights.rim.color.lerp(this.tmpColor.set(p.rim), Math.min(1, dt / 220));
-    this.lights.rim.intensity = lerp(1.25, 1.9, clamp(s.p3));
-    this.lights.key.intensity = lerp(2.6, 3.2, clamp(s.p2));
-    this.lights.fill.intensity = lerp(0.95, 1.15, clamp(s.p2));
+    // Bare chocolate under a purple rim light picks up a pink fringe along
+    // every bevel, so the rim warms and eases off once the wrapper is open.
+    const bare = open * (1 - clamp(s.p4));
+    this.lights.rim.color.lerp(this.tmpColor.set(p.rim).lerp(WARM_RIM, bare * 0.8), Math.min(1, dt / 220));
+    this.lights.rim.intensity = lerp(lerp(1.25, 1.9, clamp(s.p3)), 0.85, bare);
+    this.lights.key.intensity = lerp(2.6, 3.2, open);
+    this.lights.fill.intensity = lerp(0.95, 1.4, bare);
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -590,9 +645,18 @@ export class World {
         ty += Math.sin(t * 1.3 + i) * 0.0008 * settle;
       }
       if (isHover) {
-        tz += CHUNK_D * 0.9;
-        tsc = 1.045;
+        // A clear, physical "this one lifts out" — the only affordance the
+        // slab has, so it needs to be unmissable.
+        tz += CHUNK_D * 1.7;
+        tsc = 1.07;
+        trx = -X.py * 0.1;
+        trz = X.px * 0.1;
       }
+      // Until the first piece comes away, one square breathes as an invitation.
+      if (!X.reduced && X.broken.size === 0 && X.hovered < 0 && i === HINT_CHUNK) {
+        tz += (Math.sin(t * 1.9) * 0.5 + 0.5) * CHUNK_D * 0.75;
+      }
+      m.material = isHover ? this.chocoHover : this.chocoMat;
       if (isBroken) {
         const dir = (h.x >= 0 ? 1 : -1);
         tx += dir * CELL_W * (0.35 + s0 * 0.3);
@@ -758,13 +822,14 @@ export class World {
   private updateBits(heroTop: number, heroH: number, fade: number) {
     const p = flavourAt(X.active);
     const u = this.arcUnit();
-    const small = X.vw < 820;
+    const small = X.vw <= 820;
+    // Kept out to the edges so nothing drifts over the word or the controls.
     const LAY: [number, number, number, number][] = [
-      [0.12, 0.2, 128, -18],
-      [0.86, 0.17, 102, 22],
-      [0.07, 0.75, 90, 12],
-      [0.66, 0.14, 82, -10],
-      [0.21, 0.88, 74, 30],
+      [small ? .13 : .205, small ? (X.vh <= 760 ? .38 : .41) : .205, 96, -18],
+      [small ? .88 : .8, small ? (X.vh <= 760 ? .6 : .66) : .17, 82, 22],
+      [.9, .74, 90, 12],
+      [.095, .72, 74, -10],
+      [.68, .9, 62, 30],
     ];
     for (let i = 0; i < this.bits.length; i++) {
       const sp = this.bits[i];
@@ -777,10 +842,10 @@ export class World {
       const drift = X.reduced ? 0 : Math.sin(X.time / (6800 + i * 900) + i) ;
       const x = fx * X.vw;
       const y = heroTop + fy * heroH + (X.reduced ? 0 : drift * -14);
-      sp.position.set(x - X.vw / 2 + (X.reduced ? 0 : drift * 12), X.vh / 2 - y, -340 - i * 30);
-      sp.scale.setScalar(size * u * (small ? 1.25 : 1));
+      sp.position.set(x - X.vw / 2 + (X.reduced ? 0 : drift * 12), X.vh / 2 - y, -65 - i * 25);
+      sp.scale.setScalar(size * u * (small ? .96 : 1));
       sp.rotation.set(0, 0, ((rot + (X.reduced ? 0 : drift * 11)) * Math.PI) / 180);
-      tintSprite(sp, 0.92, (X.reduced ? 0.5 : 0.62) * fade);
+      tintSprite(sp, 1.0, .82 * fade);
       sp.visible = true;
     }
   }
@@ -807,7 +872,7 @@ export class World {
     const i = this.bars.findIndex((b) => b.group === o);
     if (i < 0) return null;
     const base = Math.floor(X.pos);
-    const j = base - 4 + i;
+    const j = base - 1 + i;
     return j - Math.round(X.target);
   }
 

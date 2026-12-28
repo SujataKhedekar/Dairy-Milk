@@ -107,4 +107,37 @@ export function sparkle(at: HTMLElement | null, reduced: boolean) {
   }
 }
 
+/**
+ * Chocolate crumbs thrown off a square that has just been snapped loose.
+ * Lighter and shorter-lived than the gold confetti: this is debris, not a
+ * celebration, so it falls rather than floats.
+ */
+export function crumbs(at: HTMLElement | null, reduced: boolean, count = 10) {
+  if (reduced || !at) return;
+  const r = at.getBoundingClientRect();
+  if (r.width < 2) return;
+  for (let i = 0; i < count; i++) {
+    const d = document.createElement("i");
+    d.className = "crumb";
+    const size = 2.5 + Math.random() * 4.5;
+    Object.assign(d.style, {
+      left: `${r.left + Math.random() * r.width}px`,
+      top: `${r.top + r.height * 0.72}px`,
+      width: `${size}px`,
+      height: `${size * (0.7 + Math.random() * 0.6)}px`,
+    });
+    document.body.appendChild(d);
+    const dx = (Math.random() - 0.5) * r.width * 1.5;
+    const spin = (Math.random() - 0.5) * 420;
+    d.animate(
+      [
+        { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+        { transform: `translate(${dx * 0.5}px, ${-18 - Math.random() * 26}px) rotate(${spin * 0.4}deg)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(${dx}px, ${46 + Math.random() * 40}px) rotate(${spin}deg)`, opacity: 0 },
+      ],
+      { duration: 620 + Math.random() * 380, easing: "cubic-bezier(.3,.6,.4,1)" },
+    ).onfinish = () => d.remove();
+  }
+}
+
 export const pct = (v: number) => `${clamp(v) * 100}%`;

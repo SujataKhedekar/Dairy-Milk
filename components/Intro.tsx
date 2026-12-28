@@ -61,13 +61,13 @@ export default function Intro({ onDone, reduced }: { onDone: () => void; reduced
 
     let milkImg: HTMLImageElement | null = null;
     let ingImg: HTMLImageElement | null = null;
-    const failsafe = window.setTimeout(finish, 9000);
+    const failsafe = window.setTimeout(finish, 2500);
     let t0 = 0;
 
     const draw = (now: number) => {
       if (stop) return;
       if (!t0) t0 = now;
-      const t = (now - t0) / 1000;
+      const t = (now - t0) / 350;
       const w = window.innerWidth;
       const h = window.innerHeight;
       ctx.clearRect(0, 0, w, h);

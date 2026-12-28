@@ -208,7 +208,7 @@ export function buildFlavourTextures(img: HTMLImageElement, quality: "high" | "l
 export type WrapperUniforms = {
   uOpen: { value: number };
   uSide: { value: number };
-  uFade: { value: number };
+  uGlint: { value: number };
 };
 
 let sharedNormal: THREE.CanvasTexture | null = null;
@@ -239,7 +239,7 @@ export function makeWrapperMaterial(isFront: boolean, env: THREE.Texture, lite =
   const uniforms: WrapperUniforms = {
     uOpen: { value: 0 },
     uSide: { value: isFront ? 1 : -1 },
-    uFade: { value: 1 },
+    uGlint: { value: 1 },
   };
   const mat = new THREE.MeshPhysicalMaterial({
     transparent: true,
@@ -260,10 +260,16 @@ export function makeWrapperMaterial(isFront: boolean, env: THREE.Texture, lite =
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uOpen = uniforms.uOpen;
     shader.uniforms.uSide = uniforms.uSide;
+    shader.uniforms.uGlint = uniforms.uGlint;
+    shader.fragmentShader = "uniform float uGlint;\n" + shader.fragmentShader;
     // The inside of a wrapper is unprinted foil, not the artwork in reverse.
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <color_fragment>",
       `#include <color_fragment>
+       #ifdef USE_MAP
+         float streak = abs(vMapUv.x + .12 * (vMapUv.y - .5) - uGlint);
+         diffuseColor.rgb += vec3(.075, .055, .095) * (1. - smoothstep(.0, .085, streak));
+       #endif
        if (!gl_FrontFacing) {
          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
          diffuseColor.rgb = mix(vec3(0.34, 0.26, 0.44), vec3(0.62, 0.56, 0.70), lum * 0.6);

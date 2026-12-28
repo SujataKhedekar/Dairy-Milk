@@ -118,6 +118,117 @@ export function chunkGeometry(w: number, h: number, seg = 22) {
   return g;
 }
 
+/**
+ * The slab the chunks are moulded into: a flat plate with a narrow chamfered
+ * rim and nearly square corners. Reusing the chunk's domed shape here gave a
+ * soft lump with heavily rounded ends, which read as a shadow rather than as
+ * the edge of a bar.
+ */
+export function slabBaseGeometry(w: number, h: number, d: number, base: number, chamfer: number, seg = 40) {
+  const P = 8;            // high exponent: square corners with a small radius
+  const hw = w / 2;
+  const hh = h / 2;
+  const cx = Math.min(0.42, chamfer / hw);
+  const cy = Math.min(0.42, chamfer / hh);
+  const N = seg;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const uvs: number[] = [];
+  const idx: number[] = [];
+  const grid: number[][] = [];
+
+  for (let j = 0; j <= N; j++) {
+    grid[j] = [];
+    for (let i = 0; i <= N; i++) {
+      const nx = -1 + (2 * i) / N;
+      const ny = -1 + (2 * j) / N;
+      const m = Math.max(Math.abs(nx), Math.abs(ny));
+      let sx = nx;
+      let sy = ny;
+      if (m > 1e-6) {
+        const r = Math.pow(Math.pow(Math.abs(nx), P) + Math.pow(Math.abs(ny), P), 1 / P);
+        const k = m / r;
+        sx = nx * k;
+        sy = ny * k;
+      }
+      // Flat across the top, then a short chamfer into the rim.
+      const fx = Math.min(1, (1 - Math.abs(nx)) / cx);
+      const fy = Math.min(1, (1 - Math.abs(ny)) / cy);
+      const f = Math.max(0, Math.min(fx, fy));
+      const z = d * Math.pow(f, 0.55);
+      grid[j][i] = pos.length / 3;
+      pos.push(sx * hw, sy * hh, z);
+      uvs.push(i / N, j / N);
+      const ao = 0.62 + 0.38 * f;
+      col.push(ao, ao, ao);
+    }
+  }
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const a = grid[j][i];
+      const b = grid[j][i + 1];
+      const c = grid[j + 1][i];
+      const e = grid[j + 1][i + 1];
+      idx.push(a, b, e, a, e, c);
+    }
+  }
+  const ring: number[] = [];
+  for (let i = 0; i <= N; i++) ring.push(grid[0][i]);
+  for (let j = 1; j <= N; j++) ring.push(grid[j][N]);
+  for (let i = N - 1; i >= 0; i--) ring.push(grid[N][i]);
+  for (let j = N - 1; j >= 1; j--) ring.push(grid[j][0]);
+  const bot: number[] = [];
+  for (const r of ring) {
+    bot.push(pos.length / 3);
+    pos.push(pos[r * 3] * 0.994, pos[r * 3 + 1] * 0.994, -base);
+    uvs.push(0.5, 0.5);
+    col.push(0.4, 0.4, 0.4);
+  }
+  for (let k = 0; k < ring.length; k++) {
+    const k2 = (k + 1) % ring.length;
+    idx.push(ring[k], bot[k], bot[k2], ring[k], bot[k2], ring[k2]);
+  }
+  const centre = pos.length / 3;
+  pos.push(0, 0, -base);
+  uvs.push(0.5, 0.5);
+  col.push(0.34, 0.34, 0.34);
+  for (let k = 0; k < ring.length; k++) {
+    const k2 = (k + 1) % ring.length;
+    idx.push(centre, bot[k2], bot[k]);
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+export function slabBase(env: THREE.Texture) {
+  // A narrow, even rim: about a seventh of a square all the way round.
+  const rim = CELL_W * 0.15;
+  const geo = slabBaseGeometry(SLAB_W + rim * 2, SLAB_H + rim * 2, DOME * 0.42, BASE, CELL_W * 0.1);
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#623118"),
+    vertexColors: true,
+    roughness: 0.34,
+    metalness: 0,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.3,
+    envMap: env,
+    envMapIntensity: 0.5,
+    ior: 1.46,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  // Its top sits just under the chunks, so they read as moulded into it.
+  mesh.position.z = -BASE - 0.001;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 export function chocolateMaterial(env: THREE.Texture) {
   const rough = chocolateRoughnessMap();
   return new THREE.MeshPhysicalMaterial({
@@ -132,13 +243,23 @@ export function chocolateMaterial(env: THREE.Texture) {
     sheenColor: new THREE.Color("#d79a62"),
     sheenRoughness: 0.55,
     envMap: env,
-    envMapIntensity: 1.0,
+    envMapIntensity: 0.58,
     ior: 1.48,
-    specularIntensity: 0.9,
+    specularIntensity: 0.8,
   });
 }
 
 /** Home transform of chunk `i` in slab-local space. */
+/** The same chocolate, lifted a stop brighter for the square under the pointer. */
+export function chocolateHoverMaterial(base: THREE.MeshPhysicalMaterial) {
+  const m = base.clone();
+  m.color = new THREE.Color("#8a4e24");
+  m.emissive = new THREE.Color("#2a1205");
+  m.clearcoat = 0.72;
+  m.clearcoatRoughness = 0.18;
+  return m;
+}
+
 export function chunkHome(i: number) {
   const c = i % COLS;
   const r = Math.floor(i / COLS);

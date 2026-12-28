@@ -3,6 +3,31 @@ import { WRAPPER_BOX } from "@/lib/atlas";
 
 export type FlavourId = keyof typeof WRAPPER_BOX;
 
+/**
+ * The taste axes the flavour filter is built from. They are properties of the
+ * chocolate, not marketing segments: every tag below is something you can
+ * actually taste or bite in that bar.
+ */
+export type TasteId = "plain" | "caramel" | "nutty" | "fruity" | "biscuit" | "crunchy";
+
+export type Taste = {
+  id: TasteId;
+  label: string;
+  /** Shown under the square while it is being considered. */
+  note: string;
+  /** The ingredient sprite moulded into the square. */
+  bit: IngredientName;
+};
+
+export const TASTES: Taste[] = [
+  { id: "plain", label: "Plain", note: "Milk chocolate, nothing in the way", bit: "chocolate" },
+  { id: "caramel", label: "Caramel", note: "Soft, golden, slow", bit: "caramel" },
+  { id: "nutty", label: "Nutty", note: "Hazelnuts and almonds", bit: "hazelnut" },
+  { id: "fruity", label: "Fruity", note: "Raisins through the bar", bit: "raisin" },
+  { id: "biscuit", label: "Biscuit", note: "Cookie pieces and cream", bit: "cookie-piece" },
+  { id: "crunchy", label: "Crunchy", note: "Something to bite through", bit: "almond" },
+];
+
 export type Product = {
   id: FlavourId;
   /** Product name exactly as Cadbury UK lists it. */
@@ -33,6 +58,8 @@ export type Product = {
   bits: IngredientName[];
   /** What the chocolate hides inside, revealed when a chunk is broken. */
   inside: "plain" | "caramel" | "hazelnut" | "fruitnut" | "oreo";
+  /** Taste axes this bar genuinely sits on — what the flavour filter reads. */
+  tastes: TasteId[];
 };
 
 export const PRODUCTS: Product[] = [
@@ -52,6 +79,7 @@ export const PRODUCTS: Product[] = [
     rim: "#C79BFF",
     bits: ["chocolate", "broken", "shavings"],
     inside: "plain",
+    tastes: ["plain"],
   },
   {
     id: "caramel",
@@ -69,6 +97,7 @@ export const PRODUCTS: Product[] = [
     rim: "#FFD482",
     bits: ["caramel", "chocolate", "shavings"],
     inside: "caramel",
+    tastes: ["caramel"],
   },
   {
     id: "fruit-nut",
@@ -86,6 +115,7 @@ export const PRODUCTS: Product[] = [
     rim: "#FF9BB8",
     bits: ["raisin", "almond", "broken", "shavings"],
     inside: "fruitnut",
+    tastes: ["fruity", "nutty", "crunchy"],
   },
   {
     id: "whole-nut",
@@ -103,6 +133,7 @@ export const PRODUCTS: Product[] = [
     rim: "#FFC18A",
     bits: ["hazelnut", "chocolate", "shavings"],
     inside: "hazelnut",
+    tastes: ["nutty", "crunchy"],
   },
   {
     id: "oreo",
@@ -120,6 +151,7 @@ export const PRODUCTS: Product[] = [
     rim: "#93D0FF",
     bits: ["cookie", "cookie-piece", "shavings", "broken"],
     inside: "oreo",
+    tastes: ["biscuit", "crunchy"],
   },
 ];
 
@@ -128,3 +160,10 @@ export const SITE_URL = "https://www.cadbury.co.uk/";
 
 export const byId = (id: FlavourId) => PRODUCTS.find((p) => p.id === id)!;
 export const indexOf = (id: FlavourId) => PRODUCTS.findIndex((p) => p.id === id);
+
+/** How many bars carry a taste — the number moulded into each filter square. */
+export const tasteCount = (id: TasteId) => PRODUCTS.filter((p) => p.tastes.includes(id)).length;
+
+/** A bar matches an empty selection, and otherwise any taste that was picked. */
+export const matchesTastes = (p: Product, picked: readonly TasteId[]) =>
+  picked.length === 0 || picked.some((t) => p.tastes.includes(t));

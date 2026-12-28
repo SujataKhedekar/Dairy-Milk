@@ -5,21 +5,25 @@ import { PRODUCTS } from "@/data/products";
 export const UNWRAP_STAGES = [
   {
     num: "Stage 01",
+    tag: "The wrapper",
     head: ["That familiar", "purple."],
     cap: "Foil, folds and a crimp at each end. You know it before you read it.",
   },
   {
     num: "Stage 02",
+    tag: "The back",
     head: ["Turn it", "around."],
     cap: "Plain purple on the back. Everything worth knowing is on the panel.",
   },
   {
     num: "Stage 03",
-    head: ["Let's unwrap", "something special."],
+    tag: "The unwrap",
+    head: ["There’s more", "underneath."],
     cap: "The seal gives, the foil folds back, and the bar underneath catches the light.",
   },
   {
     num: "Stage 04",
+    tag: "The slab",
     head: ["Six by three,", "bevelled."],
     cap: "Eighteen chunks, each one moulded with the same soft swirl.",
   },
@@ -44,11 +48,16 @@ export default function Unwrap({
   boxRef: React.RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <section id="unwrap" ref={secRef as React.RefObject<HTMLElement>} className="pin-sec" style={{ height: "380vh" }} aria-label="Scroll to unwrap">
+    <section id="unwrap" ref={secRef as React.RefObject<HTMLElement>} className="pin-sec" style={{ height: "300svh" }} aria-label="Scroll to unwrap">
       <div className="pin">
         <div className="spot" aria-hidden />
+        {/* Two quiet additions behind the canvas: a pool of light so the bar
+            stands on something, and grain so a field of purple this large
+            does not band. Everything else is the composition as it was. */}
+        <div className="stage-floor" aria-hidden />
+        <div className="grain" aria-hidden />
         {/* The 3D bar is drawn into this box's rectangle. */}
-        <div className="anchor-box" ref={boxRef} style={{ left: "var(--bar-x, 62%)", top: "var(--bar-y, 50%)", width: "min(52vw, 620px)", aspectRatio: "986 / 289", transform: "translate(-50%,-50%)" }} />
+        <div className="anchor-box" ref={boxRef} style={{ left: "var(--bar-x, 62%)", top: "var(--bar-y, 54%)", width: "min(62vw, 790px)", aspectRatio: "986 / 289", transform: "translate(-50%,-50%)" }} />
         <h2 className="sr-only">Let&apos;s unwrap something special</h2>
         <ul className="sr-only">
           {UNWRAP_STAGES.map((s) => (

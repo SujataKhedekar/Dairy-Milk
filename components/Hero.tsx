@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { WrapperSprite } from "./Sprite";
 import { PRODUCTS } from "@/data/products";
 import { useExperience } from "./ctx";
 
@@ -11,9 +11,7 @@ const Arrow = ({ back = false }: { back?: boolean }) => (
 );
 
 /**
- * The hero. The headline deliberately sits *under* the WebGL canvas so the
- * chocolate passes in front of the words, and the whole arc is a hit area:
- * drag it, flick it, tap a neighbouring bar, or use the arrow keys.
+ * The artwork sits behind the WebGL traveller until its textures are ready.
  */
 export default function Hero({
   heroRef,
@@ -26,23 +24,8 @@ export default function Hero({
   revealRef: React.RefObject<HTMLDivElement | null>;
   entered: boolean;
 }) {
-  const { active, goTo, step, autoplay, setAutoplay, cursorLabel } = useExperience();
+  const { active, goTo, step, autoplay, setAutoplay, reduced } = useExperience();
   const p = PRODUCTS[active];
-  const [shown, setShown] = useState(active);
-  const [dir, setDir] = useState(1);
-  const prev = useRef(active);
-
-  useEffect(() => {
-    if (prev.current === active) return;
-    const d = active - prev.current;
-    setDir(d === -4 ? 1 : d === 4 ? -1 : d > 0 ? 1 : -1);
-    prev.current = active;
-    setShown(active);
-  }, [active]);
-
-  const headline = PRODUCTS[shown];
-  let n = 0;
-
   return (
     <section
       id="hero"
@@ -54,35 +37,40 @@ export default function Hero({
       <div className="hero-glow" aria-hidden />
       <div className="hero-vignette" aria-hidden />
 
-      <h1 className="hero-title disp" aria-live="polite" key={shown}>
-        <span className="sr-only">{headline.name}</span>
-        {headline.display.map((word, wi) => (
+      {/* Remove the low-alpha matte surrounding the droplets on the supplied plate. */}
+      <svg width="0" height="0" aria-hidden>
+        <defs>
+          <filter id="milk-alpha">
+            <feComponentTransfer>
+              <feFuncA type="linear" slope="1.55" intercept="-0.55" />
+            </feComponentTransfer>
+          </filter>
+        </defs>
+      </svg>
+      <WrapperSprite id={p.id} className="hero-art" />
+
+      {/* The flavour name sits under the canvas on purpose, so the carousel
+          passes in front of the word rather than beside it. */}
+      <h1 className="flav-title disp" aria-live="polite" key={p.id}>
+        <span className="sr-only">{p.name}</span>
+        {p.display.map((word, wi) => (
           <span className="ln" key={wi} aria-hidden>
-            {[...word].map((ch, ci) => {
-              const i = n++;
-              return (
-                <span
-                  className="ltr"
-                  key={ci}
-                  style={{
-                    animation: `ltrIn .62s var(--rise) both`,
-                    animationDelay: `${i * 0.026}s`,
-                    ["--d" as string]: dir > 0 ? "110%" : "-110%",
-                  }}
-                >
-                  {ch === " " ? "\u00A0" : ch}
-                </span>
-              );
-            })}
+            {[...word].map((ch, ci) => (
+              <span
+                className="ltr"
+                key={ci}
+                style={{ animationDelay: `${(wi * 6 + ci) * 0.026}s` }}
+              >
+                {ch === " " ? "\u00A0" : ch}
+              </span>
+            ))}
           </span>
         ))}
       </h1>
 
-      <div className="hero-counter disp" aria-hidden>
-        <span className="n" key={shown}>
-          {String(shown + 1).padStart(2, "0")}
-        </span>
-      </div>
+      <p className="flav-count disp" aria-hidden>
+        {String(active + 1).padStart(2, "0")}
+      </p>
 
       {/* The drag surface. pan-y keeps vertical scrolling native on touch. */}
       <div
@@ -96,12 +84,12 @@ export default function Hero({
         <button className="round flat" type="button" aria-label="Previous flavour" onClick={() => step(-1)}>
           <Arrow back />
         </button>
-        <div className="dots" role="tablist" aria-label="Choose a flavour">
+        <div className="dots" role="group" aria-label="Choose a flavour">
           {PRODUCTS.map((f, i) => (
             <button
               key={f.id}
               className="dot"
-              role="tab"
+              title={f.line}
               aria-current={i === active}
               aria-label={f.name}
               onClick={() => goTo(i, true)}
@@ -115,6 +103,7 @@ export default function Hero({
         <button
           className="round flat"
           type="button"
+          hidden={reduced}
           aria-pressed={autoplay}
           aria-label={autoplay ? "Pause the carousel" : "Play the carousel"}
           onClick={() => setAutoplay(!autoplay)}
@@ -135,30 +124,17 @@ export default function Hero({
       <div className="hero-foot">
         <p className="hero-lede">
           Five delicious ways to find your favourite chocolate moment.
-          <strong style={{ fontWeight: 700, display: "block", marginTop: 10 }}>{p.line}</strong>
+          <strong>{p.line}</strong>
         </p>
         <div className="hero-cta">
-          <a
-            className="btn"
-            data-magnetic
-            href="#flavours"
-            onMouseEnter={() => cursorLabel("Explore")}
-            onMouseLeave={() => cursorLabel(null)}
-          >
-            Explore the flavours
+          <a className="btn" data-magnetic href="#flavours">
+            Explore the flavours <Arrow />
           </a>
-          <a
-            className="btn ghost"
-            data-magnetic
-            href="#unwrap"
-            onMouseEnter={() => cursorLabel("Unwrap")}
-            onMouseLeave={() => cursorLabel(null)}
-          >
+          <a className="btn ghost" href="#unwrap">
             Scroll to unwrap
           </a>
         </div>
       </div>
-
     </section>
   );
 }

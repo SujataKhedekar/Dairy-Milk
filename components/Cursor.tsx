@@ -14,6 +14,7 @@ export default function Cursor({ label }: { label: string | null }) {
     let cy = y;
     let raf = 0;
     const move = (e: PointerEvent) => {
+      node.style.opacity = "1";
       x = e.clientX;
       y = e.clientY;
       if (!raf) raf = requestAnimationFrame(tick);

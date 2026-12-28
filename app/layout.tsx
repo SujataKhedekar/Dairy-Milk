@@ -1,19 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Baloo_2, DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const baloo = Baloo_2({
-  variable: "--font-baloo",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  display: "swap",
+const display = localFont({
+  variable: "--font-fraunces",
+  src: [
+    { path: "./fonts/fraunces-latin-wght-normal.woff2", weight: "100 900" },
+    { path: "./fonts/fraunces-latin-wght-italic.woff2", weight: "100 900", style: "italic" },
+  ],
 });
 
-const dm = DM_Sans({
+const dm = localFont({
   variable: "--font-dm",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  display: "swap",
+  src: "./fonts/dm-sans-latin-wght-normal.woff2",
+  weight: "100 900",
 });
 
 export const metadata: Metadata = {
@@ -40,7 +40,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${baloo.variable} ${dm.variable}`}>
+    <html lang="en-GB" className={`${display.variable} ${dm.variable}`}>
       <head>
         <link rel="preload" as="image" href="/assets/wrappers.webp" fetchPriority="high" />
       </head>

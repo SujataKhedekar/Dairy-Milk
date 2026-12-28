@@ -114,8 +114,8 @@ Run against the production build (`next start`), Chromium via Playwright.
 | Check | Result |
 |---|---|
 | `next build` | passes (TypeScript + lint clean) |
-| Interaction suite, 31 assertions | 31 pass |
-| Accessibility / fallback suite, 18 assertions | 18 pass |
+| Interaction suite, 32 assertions | 32 pass |
+| Accessibility / fallback suite, 19 assertions | 19 pass |
 | axe-core (hero + collection) | 0 violations |
 | Horizontal overflow at 1440×900, 1920×1080, 768×1024, 844×390, 390×844, 320×568 | 0 px everywhere |
 | Console errors / failed requests across a full scroll | 0 / 0 |
@@ -124,11 +124,10 @@ Run against the production build (`next start`), Chromium via Playwright.
 | Draw calls / triangles | 19–67 calls, 22k–48k triangles |
 | Network | 1 host, ~16 requests |
 
-Screenshots of every scroll stage at desktop and phone are in `docs/screenshots/`.
+Eleven scroll stages captured at 1600×900 and 390×844 are in `docs/screenshots/`.
 
 **The frame rate in this environment is not meaningful.** The test machine has no
 GPU, so Chromium rasterises and composites through SwiftShader; hiding the canvas
 alone takes the page from ~0.4 fps to ~14 fps. The figures above that *are*
 meaningful are the scene's own CPU time and its draw-call and triangle counts.
 Frame rate on real hardware has not been measured.
-# Dairy-Milk

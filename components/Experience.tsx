@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Lenis from "lenis";
 import { PRODUCTS, type FlavourId } from "@/data/products";
+import { WrapperSprite } from "./Sprite";
 import { SLAB_BOX, cssCrop } from "@/lib/atlas";
 import { GLIDE, clamp, lerp } from "@/lib/math";
 import { flyToCart } from "@/lib/fly";
@@ -25,7 +26,7 @@ import ShareJoy from "./ShareJoy";
 import SiteFooter from "./SiteFooter";
 import Unwrap, { UNWRAP_STAGES, stageIcons } from "./Unwrap";
 
-const AUTOPLAY_MS = 4500;
+const AUTOPLAY_MS = 8500;
 const mod5 = (n: number) => ((n % 5) + 5) % 5;
 const NAV_IDS = ["hero", "unwrap", "break", "milk", "flavours", "box", "share"];
 
@@ -106,7 +107,7 @@ export default function Experience() {
 
   // Only hide a card's flat artwork when there is a 3D bar to stand in for it.
   useEffect(() => {
-    document.body.classList.toggle("gl", webgl);
+    if (!webgl) document.body.classList.remove("gl");
   }, [webgl]);
 
   useEffect(() => {
@@ -335,7 +336,7 @@ export default function Experience() {
         const k = clamp((now - rv.t0) / 620);
         const e = GLIDE(k);
         const hr = heroRef.current.getBoundingClientRect();
-        const cx = hr.width / 2;
+        const cx = hr.width * (hr.width <= 820 ? .5 : .735);
         const cy = hr.height * 0.46;
         const R =
           1.45 *
@@ -362,6 +363,7 @@ export default function Experience() {
       }
 
       worldRef.current?.update(dt);
+      if (worldRef.current?.ready && !document.body.classList.contains("gl")) document.body.classList.add("gl");
 
       /* ---- read phase --------------------------------------------------
          Every layout query is grouped here, before any style is written, so
@@ -467,7 +469,10 @@ export default function Experience() {
     };
     const move = (e: PointerEvent) => {
       if (id !== e.pointerId) {
-        if (e.pointerType === "mouse") {
+        // Only label the cursor while the hero is the thing under the pointer;
+        // this handler is on the window, and the later sections set their own.
+        const hr = heroRef.current?.getBoundingClientRect();
+        if (e.pointerType === "mouse" && hr && hr.bottom > X.vh * 0.5) {
           const hit = worldRef.current?.pickBar(e.clientX, e.clientY);
           setLabel(hit === null || hit === undefined ? "Drag" : hit === 0 ? "Unwrap" : "Pick");
         }
@@ -496,7 +501,8 @@ export default function Experience() {
         commit(Math.round(X.pos + clamp(v * 220, -2, 2)), true);
       } else {
         const k = worldRef.current?.pickBar(e.clientX, e.clientY);
-        if (k !== null && k !== undefined && k !== 0) stepBy(k);
+        if (k === 0) document.querySelector<HTMLAnchorElement>(".scroll-hint")?.click();
+        else if (k != null) stepBy(k);
       }
     };
     const cancel = () => {
@@ -539,6 +545,7 @@ export default function Experience() {
   /* ---------------------------------------------- pointer parallax + chunks */
   useEffect(() => {
     const move = (e: PointerEvent) => {
+      if (X.reduced) return;
       X.px = (e.clientX / Math.max(1, X.vw)) * 2 - 1;
       X.py = (e.clientY / Math.max(1, X.vh)) * 2 - 1;
     };
@@ -612,8 +619,8 @@ export default function Experience() {
     document.body.classList.remove("locked");
     applyColours(X.target);
     if (!reduced) {
-      X.pos = X.target - 2.6;
-      tween.current = { from: X.pos, to: X.target, t0: performance.now(), dur: 1700 };
+      X.pos = X.target - 0.32;
+      tween.current = { from: X.pos, to: X.target, t0: performance.now(), dur: 850 };
     }
     lastInteract.current = performance.now();
   }, [reduced, applyColours]);
@@ -739,14 +746,14 @@ export default function Experience() {
               </span>
             </p>
             <div className="steps pointer" role="tablist" aria-label="Unwrapping steps">
-              {UNWRAP_STAGES.map((s, i) => (
+              {UNWRAP_STAGES.map((s2, i) => (
                 <button
-                  key={s.num}
+                  key={s2.num}
                   className="step-dot"
                   type="button"
                   role="tab"
                   aria-current={i === step}
-                  aria-label={s.num}
+                  aria-label={`${s2.num}, ${s2.tag}`}
                   onClick={() => {
                     const el = unwrapRef.current;
                     if (!el) return;
@@ -787,9 +794,9 @@ export default function Experience() {
           <>
             <p className="stage-num">The chocolate break</p>
             <h2 className="stage-head disp">
-              Go on.
+              Just one
               <br />
-              Break a piece.
+              <em>little piece?</em>
             </h2>
             <p className="stage-cap">
               {p.inside === "caramel"
@@ -798,23 +805,11 @@ export default function Experience() {
                   ? "Lift one out and see the bar give way."
                   : `Take a chunk and the ${p.inside === "oreo" ? "cookie and cream" : p.inside === "hazelnut" ? "hazelnut" : "fruit and nut"} is right there.`}
             </p>
-            <div className="break-tools pointer">
-              <span className="counter-pill" aria-live="polite">
-                {broken === 0 ? "Pick a chunk" : `${broken} of 18 broken`}
-              </span>
-              <button
-                className="btn"
-                type="button"
-                style={{ padding: "11px 20px", fontSize: 14 }}
-                onClick={() => {
-                  X.broken.clear();
-                  setBroken(0);
-                }}
-                disabled={broken === 0}
-              >
-                Put it back
-              </button>
-            </div>
+            {/* The payoff panel, the break meter and the Break one / Put it
+                back buttons lived here. With the bare slab gone from this
+                section there is nothing on screen for them to act on, so they
+                would read as dead controls. Restore them together with the
+                slab if the chocolate comes back to #break. */}
           </>
         )}
 
@@ -833,11 +828,11 @@ export default function Experience() {
         )}
       </div>
 
-      {!webgl && (
-        <div style={{ position: "fixed", inset: "auto 0 0 0", zIndex: 40, padding: 14, background: "var(--deep)", textAlign: "center", fontSize: 13 }}>
-          <div className="fallback-bar sp" style={{ ...cssCrop(SLAB_BOX, "slab"), width: 180, margin: "0 auto 8px" }} aria-hidden />
-          3D is unavailable on this device, so the flavours are shown as artwork. Everything else
-          works as usual.
+      {!webgl && stage !== "hero" && stage !== "rest" && (
+        <div className="story-art" aria-hidden>
+          {stage === "unwrap" && step < 2
+            ? <WrapperSprite id={p.id} />
+            : <div className="fallback-bar sp" style={cssCrop(SLAB_BOX, "slab")} />}
         </div>
       )}
 
